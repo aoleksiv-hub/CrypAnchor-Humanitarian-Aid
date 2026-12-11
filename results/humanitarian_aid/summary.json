@@ -1,0 +1,14 @@
+{
+  "simulation": true,
+  "records": 7,
+  "epoch_commitments": 4,
+  "run_root": "01635028ef3c5e5e53124e29ba6bac03f29af7c1acd136bc673dbb9bfafa8fbf",
+  "original_records_verified": true,
+  "unauthorized_approval_denied": true,
+  "unauthorized_shipment_denied": true,
+  "tampering_detected": true,
+  "tampering_result": "epoch root mismatch",
+  "approval_proof_valid": true,
+  "altered_proof_valid": false,
+  "blockchain_anchored": false
+}
