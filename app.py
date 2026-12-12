@@ -1,6 +1,7 @@
 import copy
 import json
 import streamlit as st
+from partner_matching import match_partners
 
 from crypanchor.core import AccountabilityBlackbox
 from crypanchor import verify, prove_event, verify_event
@@ -174,6 +175,51 @@ with tab1:
         "to nonprofit receipt confirmation."
     )
 
+    st.subheader("Nonprofit partner matching")
+
+    candidates = match_partners(item, int(quantity), country)
+    eligible = [p for p in candidates if p["eligible"]]
+    recommended = eligible[0] if eligible else None
+
+    st.caption(
+        "Rule-based screening using fictional nonprofit data. "
+        "Human approval is required."
+    )
+
+    for partner in candidates:
+        with st.container(border=True):
+            st.markdown(f"**{partner['name']}**")
+
+            col1, col2, col3 = st.columns(3)
+            col1.metric("Requested units", partner["demand"])
+            col2.metric("Storage capacity", partner["capacity"])
+            col3.metric("Screening score", f"{partner['score']:.0f}/100")
+
+            st.caption(
+                "Requested items: " + ", ".join(partner["needs"])
+            )
+
+            if partner["eligible"]:
+                if recommended and partner["id"] == recommended["id"]:
+                    st.success("Recommended — human approval required")
+                else:
+                    st.success("Eligible alternative")
+            else:
+                st.error(partner["reason"])
+
+    if recommended is None:
+        st.warning(
+            "No eligible nonprofit found. "
+            "The donation remains unallocated."
+        )
+    else:
+        st.info(
+            f"Recommended recipient: {recommended['name']}"
+        )
+
+    st.divider()
+    st.subheader("Donation approval and shipment")
+
     for i, (actor, action, label) in enumerate(workflow):
         left, right = st.columns([3, 1])
 
@@ -186,7 +232,11 @@ with tab1:
             if st.button(
                 label,
                 key=f"step_{i}",
-                disabled=s.stage != i or s.root is not None
+                disabled=(
+                    s.stage != i
+                    or s.root is not None
+                    or (i == 1 and recommended is None)
+                )
             ):
                 if i == 0:
                     s.donation = {
@@ -194,8 +244,13 @@ with tab1:
                         "item": item,
                         "quantity": int(quantity),
                         "country": country,
-                        "recipient": "SIM-NGO-001"
+                        "recipient": None
                     }
+
+                if i == 1:
+                    s.donation["recipient"] = recommended["id"]
+                    s.donation["recipient_name"] = recommended["name"]
+                    s.donation["screening_score"] = recommended["score"]
 
                 execute(actor, action)
                 st.rerun()
@@ -342,7 +397,8 @@ with tab4:
                 "Step": r["t"] + 1,
                 "Participant": r["agent_id"],
                 "Action": r["intent"],
-                "Outcome": r["context"]["outcome"]
+                "Outcome": r["context"]["outcome"],
+                "Recipient": r["state_summary"].get("recipient") or "Unallocated"
             }
             for r in s.bb.records
         ]
